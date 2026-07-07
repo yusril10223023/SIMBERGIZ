@@ -1,0 +1,105 @@
+networks:
+  simbergiz_network:
+    driver: bridge
+
+# Tambahan: Volume untuk menyimpan data Postgres agar tidak hilang saat container restart/down
+volumes:
+  pg_primary_data:
+  pg_wilayah1_data:
+  pg_wilayah2_data:
+  pg_wilayah3_data:
+
+services:
+  nginx-gateway:
+    image: nginx:alpine
+    container_name: simbergiz-nginx-gateway
+    ports:
+      - "5430:5430"
+      - "5431:5431"
+      - "5432:5432"
+      - "5433:5433"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - simbergiz_network
+    depends_on:
+      - pg-primary
+      - redis-cache
+
+  pg-wilayah1:
+    image: postgres:15-alpine
+    container_name: simbergiz-pg-wilayah1
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: secretpassword
+      POSTGRES_DB: db_wilayah_1
+    volumes:
+      - ./sql/init-wilayah1.sql:/docker-entrypoint-initdb.d/init.sql
+      - pg_wilayah1_data:/var/lib/postgresql/data # Tambahan: Data persistence
+    networks:
+      - simbergiz_network
+
+  pg-wilayah2:
+    image: postgres:15-alpine
+    container_name: simbergiz-pg-wilayah2
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: secretpassword
+      POSTGRES_DB: db_wilayah_2
+    volumes:
+      - ./sql/init-wilayah2.sql:/docker-entrypoint-initdb.d/init.sql
+      - pg_wilayah2_data:/var/lib/postgresql/data # Tambahan: Data persistence
+    networks:
+      - simbergiz_network
+
+  pg-wilayah3:
+    image: postgres:15-alpine
+    container_name: simbergiz-pg-wilayah3
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: secretpassword
+      POSTGRES_DB: db_wilayah_3
+    volumes:
+      - ./sql/init-wilayah3.sql:/docker-entrypoint-initdb.d/init.sql
+      - pg_wilayah3_data:/var/lib/postgresql/data # Tambahan: Data persistence
+    networks:
+      - simbergiz_network
+
+  pg-primary:
+    image: postgres:15-alpine
+    container_name: simbergiz-pg-primary
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: secretpassword
+      POSTGRES_DB: db_primary
+    volumes:
+      - ./sql/init-primary.sql:/docker-entrypoint-initdb.d/init.sql
+      - pg_primary_data:/var/lib/postgresql/data # Tambahan: Data persistence
+    networks:
+      - simbergiz_network
+    depends_on:
+      - pg-wilayah1
+      - pg-wilayah2
+      - pg-wilayah3
+
+  redis-cache:
+    image: redis:7-alpine
+    container_name: simbergiz-redis-cache # Perbaikan: Menggunakan prefix agar tidak bentrok dengan redis lain di PC-mu
+    ports:
+      - "6379:6379"
+    networks:
+      - simbergiz_network
+
+  simbergiz-dashboard:
+    image: python:3.10-slim
+    container_name: simbergiz-dashboard
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./dashboard:/app
+    working_dir: /app
+    command: sh -c "pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir -r requirements.txt && streamlit run app.py --server.port=8501 --server.address=0.0.0.0"
+    networks:
+      - simbergiz_network
+    depends_on:
+      - pg-primary

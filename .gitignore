@@ -1,0 +1,16 @@
+﻿# Python (dashboard)
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Docker & logs
+*.log
+
+# OS / editor
+.DS_Store
+.vscode/
+Thumbs.db
+
+# Environment variables
+.env
